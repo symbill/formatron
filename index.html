@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formatron — Maintain formatting perfectly between clashing apps</title>
+  <meta name="description" content="Maintain formatting perfectly when copy-pasting between clashing apps like Google Docs, Gmail, Slack, VS Code, Claude, or raw Markdown.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect width='64' height='64' rx='16' fill='%230F172A'/%3E%3Cpath d='M16 48V18C16 16.9 16.9 16 18 16H48' stroke='%2338BDF8' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M16 33H42' stroke='%23FFFFFF' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M26 33C26 23 36 16 48 16' stroke='%23818CF8' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M34 33C34 26 40 20 48 16' stroke='%2338BDF8' stroke-width='2.2' stroke-linecap='round' opacity='0.75'/%3E%3Ccircle cx='48' cy='16' r='3.5' fill='%23F8FAFC'/%3E%3Ccircle cx='42' cy='33' r='3.2' fill='%2338BDF8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/styles/main.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="./" id="brand-reset" class="brand" aria-label="Formatron Home">
+          <span class="brand-mark" data-icon="logo"></span>
+          <span class="brand-name">Formatron</span>
+        </a>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-paste-topbar" class="btn btn-sm btn-ghost" hidden title="Paste new content from clipboard (or press Ctrl+V anywhere)">
+          <span class="icon" data-icon="paste"></span>
+          <span>Paste New</span>
+        </button>
+
+        <button type="button" id="btn-inspect" class="btn btn-sm btn-ghost" title="Inspect raw clipboard MIME types, target HTML &amp; Slack Delta">
+          <span class="icon" data-icon="inspect"></span>
+          <span>Inspect</span>
+        </button>
+
+        <button type="button" id="btn-clear" class="btn btn-sm btn-ghost" hidden title="Clear workspace">
+          <span class="icon" data-icon="trash"></span>
+          <span>Clear</span>
+        </button>
+
+        <button type="button" id="btn-theme" class="btn btn-icon" aria-label="Toggle light or dark theme" title="Toggle theme">
+          <span class="icon" data-icon="moon"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main id="workspace" class="workspace">
+      <!-- Empty / Home Stage -->
+      <section id="empty-stage" class="empty-stage" aria-label="Paste text to begin">
+        <div class="empty-card">
+          <div class="hero-intro">
+            <div class="empty-icon" data-icon="logo"></div>
+            <h1 class="hero-brand-title">Formatron</h1>
+            <p class="hero-brand-tagline">Maintain formatting perfectly when copy-pasting between clashing apps.</p>
+          </div>
+
+          <div class="hero-divider" aria-hidden="true"></div>
+
+          <h2 class="hero-paste-title">Paste anything (<kbd id="kbd-paste">Ctrl+V</kbd>)</h2>
+
+          <div class="instructions-box">
+            <h3 class="instructions-heading">Instructions</h3>
+            <ul class="instructions-list">
+              <li>Copy formatted text (ex from Google Docs, Gmail, Slack, VS Code, Claude, or anything else, or just raw Markdown)</li>
+              <li>Press <kbd id="kbd-paste-inline">Ctrl+V</kbd> on this page to paste it here</li>
+            </ul>
+          </div>
+
+          <div class="empty-cta-row">
+            <button type="button" id="btn-paste-clipboard" class="btn btn-lg btn-primary">
+              <span class="icon" data-icon="paste"></span>
+              <span>Paste from Clipboard</span>
+            </button>
+            <button type="button" id="btn-start-blank" class="btn btn-lg btn-secondary">
+              <span class="icon" data-icon="markdown"></span>
+              <span>Type</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Document Stage (Always Full-Width Split View) -->
+      <section id="active-stage" class="active-stage" hidden aria-label="Normalized document workspace">
+        <!-- Row 1: Detection Status -->
+        <div class="status-strip">
+          <div class="status-left">
+            <span id="source-pill" class="source-pill">Detected: Rich Text</span>
+            <span id="fixes-summary" class="fixes-summary" hidden></span>
+            <button type="button" id="btn-reset-edits" class="link-btn" hidden title="Discard manual edits and restore original clipboard paste">
+              <span class="icon" data-icon="undo"></span>
+              <span>Reset to pasted</span>
+            </button>
+          </div>
+
+          <span id="doc-stats" class="doc-stats"></span>
+        </div>
+
+        <!-- Row 2: Post-Paste Refinement Controls -->
+        <div id="controls-bar" class="controls-bar" aria-label="Formatting normalization controls">
+          <div class="control-group">
+            <span class="control-label">Input</span>
+            <div id="input-mode-control" class="segmented segmented-sm" role="group" aria-label="Input interpretation">
+              <button type="button" class="seg-btn is-active" data-input-mode="auto" title="Automatically detect HTML, Slack Delta, or Markdown">Auto</button>
+              <button type="button" class="seg-btn" data-input-mode="html" title="Force parsing clipboard text/html">HTML</button>
+              <button type="button" class="seg-btn" data-input-mode="markdown" title="Force parsing clipboard text/plain as Markdown">Markdown</button>
+              <button type="button" class="seg-btn" data-input-mode="plain" title="Treat clipboard text/plain literally">Plain</button>
+            </div>
+          </div>
+
+          <span class="control-divider" aria-hidden="true"></span>
+
+          <div class="control-group">
+            <span class="control-label">Newlines</span>
+            <div id="newline-mode-control" class="segmented segmented-sm" role="group" aria-label="Newline behavior">
+              <button type="button" class="seg-btn is-active" data-newline-mode="auto" title="Preserve both paragraph breaks and intentional single line breaks">Auto</button>
+              <button type="button" class="seg-btn" data-newline-mode="paragraphs" title="Turn every line break into a spaced paragraph">Paragraphs</button>
+              <button type="button" class="seg-btn" data-newline-mode="compact" title="Merge consecutive lines tightly without extra vertical gaps">Compact</button>
+              <button type="button" class="seg-btn" data-newline-mode="reflow" title="Unwrap hard-wrapped lines (terminal / PDF / chat) into flowing paragraphs">Reflow</button>
+            </div>
+          </div>
+
+          <span class="control-divider" aria-hidden="true"></span>
+
+          <div class="control-group control-chips">
+            <button type="button" class="chip-toggle is-on" data-opt="stripThemeColors" title="Remove dark-mode backgrounds (#1e1e1e) and editor default text colors">Strip theme colors</button>
+            <button type="button" class="chip-toggle is-on" data-opt="tightLists" title="Unwrap <p> inside <li> so bullets never double-space in Docs/Gmail/Slack">Tight lists</button>
+            <button type="button" class="chip-toggle is-on" data-opt="collapseBlankLines" title="Collapse empty spacer paragraphs and extra blank lines">Clean blanks</button>
+            <button type="button" class="chip-toggle" data-opt="unwrapTerminal" title="Strip ANSI codes, Claude ⏺/⎿ markers, 2-space margins &amp; 80-col wraps">Unwrap CLI</button>
+
+            <div class="popover-anchor" id="more-options-anchor">
+              <button type="button" id="btn-more-options" class="chip-toggle chip-more" aria-haspopup="true" aria-expanded="false">
+                <span class="icon" data-icon="sliders"></span>
+                <span>More</span>
+              </button>
+              <div id="more-options-panel" class="popover-panel" hidden>
+                <div class="popover-title">Extra Cleanup Options</div>
+                <label class="switch-row">
+                  <input type="checkbox" id="opt-preserveColors">
+                  <span>Keep accent text &amp; highlight colors</span>
+                </label>
+                <label class="switch-row">
+                  <input type="checkbox" id="opt-preserveUnderline" checked>
+                  <span>Preserve underline</span>
+                </label>
+                <label class="switch-row">
+                  <input type="checkbox" id="opt-autoLinkUrls" checked>
+                  <span>Auto-link bare URLs</span>
+                </label>
+                <label class="switch-row">
+                  <input type="checkbox" id="opt-stripUiChrome" checked>
+                  <span>Strip UI chrome (“Copy code”, KaTeX dupes)</span>
+                </label>
+                <label class="switch-row">
+                  <input type="checkbox" id="opt-straightenQuotes">
+                  <span>Straighten curly quotes &amp; dashes</span>
+                </label>
+                <div class="popover-sep"></div>
+                <label class="switch-row">
+                  <input type="checkbox" id="opt-slackCapsHeadings">
+                  <span>Slack: UPPERCASE H1/H2 headings</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Full-Width Split View (Formatted + Markdown) -->
+        <div id="editor-grid" class="editor-grid view-split">
+          <div class="pane pane-preview">
+            <div class="pane-header">
+              <div class="pane-header-left">
+                <span class="pane-title">Formatted</span>
+              </div>
+              <div class="pane-header-right">
+                <button type="button" id="btn-format-toolbar" class="btn btn-sm btn-ghost" aria-pressed="false" title="Show or hide rich formatting toolbar">
+                  <span class="icon" data-icon="format"></span>
+                  <span>Format</span>
+                </button>
+
+                <div class="dropdown" id="copy-for-dropdown">
+                  <button type="button" id="btn-copy-for" class="btn btn-sm btn-primary" aria-haspopup="menu" aria-expanded="false" title="Choose target app and copy formatted text (Ctrl+Shift+C copies last choice)">
+                    <span class="icon" data-icon="copy"></span>
+                    <span class="btn-label">Copy for...</span>
+                    <span class="icon icon-caret" data-icon="chevronDown"></span>
+                  </button>
+                  <div id="copy-for-menu" class="dropdown-menu copy-for-menu" role="menu" hidden>
+                    <button type="button" class="dropdown-item" data-copy-target="universal" role="menuitem">
+                      <span class="dropdown-item-title">Universal</span>
+                      <span class="dropdown-item-sub">Clean semantic HTML + plain text for most apps</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-copy-target="google-docs" role="menuitem">
+                      <span class="dropdown-item-title">Google Docs</span>
+                      <span class="dropdown-item-sub">Tight lists, bordered tables &amp; shaded monospace code boxes</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-copy-target="gmail" role="menuitem">
+                      <span class="dropdown-item-title">Gmail</span>
+                      <span class="dropdown-item-sub">100% inline CSS, dark-mode safe</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-copy-target="slack" role="menuitem">
+                      <span class="dropdown-item-title">Slack</span>
+                      <span class="dropdown-item-sub">Native nested lists (slack/texty) + HTML &amp; mrkdwn</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-copy-target="circle" role="menuitem">
+                      <span class="dropdown-item-title">Circle</span>
+                      <span class="dropdown-item-sub">TipTap HTML with blank-line spacers for Circle posts &amp; comments</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-copy-target="plain" role="menuitem">
+                      <span class="dropdown-item-title">Plain Text</span>
+                      <span class="dropdown-item-sub">Clean Unicode bullets, indentation &amp; aligned tables</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Rich Formatting Toolbar -->
+            <div id="format-toolbar" class="format-toolbar" role="toolbar" aria-label="Text formatting controls" hidden>
+              <select id="fmt-block" class="fmt-select" aria-label="Text style" title="Block style">
+                <option value="p">Paragraph</option>
+                <option value="h1">Heading 1</option>
+                <option value="h2">Heading 2</option>
+                <option value="h3">Heading 3</option>
+                <option value="blockquote">Quote</option>
+                <option value="pre">Code Block</option>
+              </select>
+
+              <span class="fmt-sep" aria-hidden="true"></span>
+
+              <button type="button" class="fmt-btn" data-fmt="bold" title="Bold (Ctrl+B)" aria-label="Bold"><span class="icon" data-icon="bold"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="italic" title="Italic (Ctrl+I)" aria-label="Italic"><span class="icon" data-icon="italic"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="underline" title="Underline (Ctrl+U)" aria-label="Underline"><span class="icon" data-icon="underline"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><span class="icon" data-icon="strike"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="inlineCode" title="Inline code" aria-label="Inline code"><span class="icon" data-icon="inlineCode"></span></button>
+
+              <span class="fmt-sep" aria-hidden="true"></span>
+
+              <button type="button" class="fmt-btn" data-fmt="insertUnorderedList" title="Bullet list" aria-label="Bullet list"><span class="icon" data-icon="listUl"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="insertOrderedList" title="Numbered list" aria-label="Numbered list"><span class="icon" data-icon="listOl"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="outdent" title="Outdent" aria-label="Outdent"><span class="icon" data-icon="outdent"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="indent" title="Indent" aria-label="Indent"><span class="icon" data-icon="indent"></span></button>
+
+              <span class="fmt-sep" aria-hidden="true"></span>
+
+              <button type="button" class="fmt-btn" data-fmt="blockquote" title="Blockquote" aria-label="Blockquote"><span class="icon" data-icon="quote"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="link" title="Insert or remove link (Ctrl+K)" aria-label="Link"><span class="icon" data-icon="link"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="insertHorizontalRule" title="Horizontal divider" aria-label="Horizontal divider"><span class="icon" data-icon="hr"></span></button>
+              <button type="button" class="fmt-btn" data-fmt="clearFormat" title="Clear formatting" aria-label="Clear formatting"><span class="icon" data-icon="clearFormat"></span></button>
+            </div>
+
+            <div id="preview-canvas" class="preview-canvas" contenteditable="true" spellcheck="true" data-placeholder="Start typing here, or press Ctrl+V anywhere to paste…" aria-label="Formatted rich-text editor"></div>
+          </div>
+
+          <div class="pane pane-markdown">
+            <div class="pane-header">
+              <div class="pane-header-left">
+                <span class="pane-title">Markdown</span>
+                <span class="pane-hint"> · Mirrors exactly what you see</span>
+              </div>
+              <div class="pane-header-right">
+                <button type="button" id="btn-copy-markdown" class="btn btn-sm btn-secondary" title="Copy clean GFM Markdown (Ctrl+Shift+M)">
+                  <span class="icon" data-icon="markdown"></span>
+                  <span class="btn-label">Copy Markdown</span>
+                </button>
+              </div>
+            </div>
+            <textarea id="markdown-editor" class="markdown-editor" spellcheck="false" placeholder="Start typing Markdown here…" aria-label="Markdown source"></textarea>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Slide-Over Clipboard Inspector Drawer -->
+    <div id="inspector-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="inspector-drawer" class="inspector-drawer" hidden aria-label="Clipboard Inspector">
+      <div class="drawer-header">
+        <div>
+          <h2>Clipboard Inspector</h2>
+          <p class="drawer-sub">See exact raw MIME types captured and target payloads generated</p>
+        </div>
+        <button type="button" id="btn-close-inspector" class="btn btn-icon" aria-label="Close inspector">
+          <span class="icon" data-icon="close"></span>
+        </button>
+      </div>
+
+      <div id="inspector-tabs" class="drawer-tabs" role="tablist">
+        <div class="drawer-tab-group">
+          <button type="button" class="drawer-tab is-active" data-tab="output">Target Output</button>
+          <button type="button" class="drawer-tab" data-tab="input">Captured Input</button>
+          <button type="button" class="drawer-tab" data-tab="ast">Document IR</button>
+        </div>
+        <button type="button" id="btn-copy-debug" class="btn-mini drawer-debug-btn" title="Copy complete JSON debug bundle (raw MIME input + parsed output) for bug reports">Copy Debug JSON</button>
+      </div>
+
+      <div id="inspector-body" class="drawer-body"></div>
+    </aside>
+
+    <!-- Toast Notifications -->
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

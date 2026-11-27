@@ -1,0 +1,39 @@
+{
+  "name": "formatron",
+  "version": "1.0.0",
+  "description": "Universal client-side rich-text & Markdown clipboard bridge for cleanly moving formatted text between Google Docs, Gmail, Slack, Circle, VS Code, Claude, Antigravity, and more.",
+  "homepage": "https://orbit.org/formatron/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/symbill/formatron.git"
+  },
+  "bugs": {
+    "url": "https://github.com/symbill/formatron/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "clipboard",
+    "rich-text",
+    "markdown",
+    "html",
+    "google-docs",
+    "gmail",
+    "slack",
+    "circle",
+    "vscode",
+    "claude",
+    "formatting",
+    "copy-paste"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
